@@ -55,6 +55,7 @@ class Milestone:
     status: MilestoneStatus = MilestoneStatus.PENDING
     approvals: List[str] = field(default_factory=list)  # party_ids
     released_at: Optional[float] = None
+    deadline: Optional[float] = None  # Unix timestamp; None = no deadline
 
     def to_dict(self) -> Dict[str, Any]:
         return {
@@ -65,6 +66,7 @@ class Milestone:
             "status": self.status.value,
             "approvals": self.approvals[:],
             "released_at": self.released_at,
+            "deadline": self.deadline,
         }
 
     @classmethod
@@ -77,6 +79,7 @@ class Milestone:
             status=MilestoneStatus(data["status"]),
             approvals=data.get("approvals", []),
             released_at=data.get("released_at"),
+            deadline=data.get("deadline"),
         )
 
 

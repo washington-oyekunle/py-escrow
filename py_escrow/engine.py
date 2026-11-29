@@ -254,6 +254,44 @@ class EscrowEngine:
         )
         return agreement
 
+    def expire_overdue(self, agreement_id: str, now: Optional[float] = None) -> List[str]:
+        """Cancel non-terminal milestones whose deadline has passed.
+
+        Returns the list of milestone IDs that were expired.
+        Updates agreement status to COMPLETED if all milestones become terminal.
+        Events are unsigned (system-generated).
+        """
+        agreement = self._get(agreement_id)
+        if now is None:
+            now = time.time()
+
+        expired_ids: List[str] = []
+        terminal = {MilestoneStatus.RELEASED, MilestoneStatus.CANCELLED}
+
+        for milestone in agreement.milestones:
+            if (
+                milestone.deadline is not None
+                and milestone.deadline < now
+                and milestone.status not in terminal
+            ):
+                milestone.status = MilestoneStatus.CANCELLED
+                expired_ids.append(milestone.milestone_id)
+                self._append_event(
+                    agreement,
+                    "milestone_expired",
+                    {
+                        "milestone": milestone.milestone_id,
+                        "deadline": milestone.deadline,
+                        "at": now,
+                    },
+                )
+
+        if expired_ids and all(m.status in terminal for m in agreement.milestones):
+            agreement.status = AgreementStatus.COMPLETED
+            self._append_event(agreement, "agreement_completed", {"reason": "all_milestones_terminal"})
+
+        return expired_ids
+
     def update_merkle(self, agreement_id: str) -> bytes:
         agreement = self._get(agreement_id)
         leaves = [

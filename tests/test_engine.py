@@ -1,6 +1,7 @@
 """Core tests for the escrow engine."""
 
 import pytest
+import time
 
 from py_escrow.crypto import generate_key, verify
 from py_escrow.engine import EscrowEngine
@@ -241,3 +242,27 @@ def test_serialization_roundtrip():
     assert len(imported.milestones) == 1
     assert imported.milestones[0].status == MilestoneStatus.FUNDED
     assert engine2.verify_event_signatures("ser-1") is True
+
+
+def test_milestone_deadline_expiry():
+    engine = EscrowEngine()
+    k1 = generate_key()
+    parties = [Party("a", "payer", k1)]
+    past_deadline = time.time() - 3600  # 1 hour ago
+    future_deadline = time.time() + 3600  # 1 hour from now
+    milestones = [
+        Milestone("m1", "Overdue work", 1000, required_approvals=1, deadline=past_deadline),
+        Milestone("m2", "Future work", 2000, required_approvals=1, deadline=future_deadline),
+    ]
+
+    engine.create_agreement("exp-1", parties, milestones)
+    engine.activate("exp-1", "a", k1)
+
+    expired = engine.expire_overdue("exp-1")
+    assert "m1" in expired
+    assert "m2" not in expired
+
+    agr = engine.agreements["exp-1"]
+    assert agr.milestones[0].status == MilestoneStatus.CANCELLED
+    assert agr.milestones[1].status == MilestoneStatus.PENDING
+    assert any(e.event_type == "milestone_expired" for e in agr.events)
