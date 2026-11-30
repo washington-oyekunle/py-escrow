@@ -26,6 +26,8 @@ Most escrow systems are either centralized platforms or heavy smart-contract dep
 - Merkle-rooted state snapshots for efficient verification
 - Deterministic event log
 - **JSON serialization**: `to_dict`/`from_dict` on models + `export_agreement`/`import_agreement` on the engine for persistence
+- Optional free-form `metadata` on agreements and milestones
+- Lightweight listing via `list_agreements(status=None)`
 - Full unit-test coverage of core paths
 - Clean CLI for demos and manual operation
 

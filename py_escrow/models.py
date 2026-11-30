@@ -56,6 +56,7 @@ class Milestone:
     approvals: List[str] = field(default_factory=list)  # party_ids
     released_at: Optional[float] = None
     deadline: Optional[float] = None  # Unix timestamp; None = no deadline
+    metadata: Dict[str, Any] = field(default_factory=dict)  # free-form tags, refs, notes
 
     def to_dict(self) -> Dict[str, Any]:
         return {
@@ -67,6 +68,7 @@ class Milestone:
             "approvals": self.approvals[:],
             "released_at": self.released_at,
             "deadline": self.deadline,
+            "metadata": dict(self.metadata),
         }
 
     @classmethod
@@ -80,6 +82,7 @@ class Milestone:
             approvals=data.get("approvals", []),
             released_at=data.get("released_at"),
             deadline=data.get("deadline"),
+            metadata=data.get("metadata", {}),
         )
 
 
@@ -121,9 +124,27 @@ class Agreement:
     created_at: float = field(default_factory=time.time)
     events: List[Event] = field(default_factory=list)
     merkle_root: Optional[bytes] = None
+    metadata: Dict[str, Any] = field(default_factory=dict)  # free-form external refs, tags, notes
 
     def total_amount(self) -> int:
         return sum(m.amount for m in self.milestones)
+
+    def summary(self) -> Dict[str, Any]:
+        """Lightweight status summary suitable for listings and dashboards."""
+        status_counts = {}
+        for m in self.milestones:
+            key = m.status.value
+            status_counts[key] = status_counts.get(key, 0) + 1
+        return {
+            "agreement_id": self.agreement_id,
+            "status": self.status.value,
+            "created_at": self.created_at,
+            "party_count": len(self.parties),
+            "milestone_count": len(self.milestones),
+            "total_amount": self.total_amount(),
+            "milestone_status_counts": status_counts,
+            "metadata": dict(self.metadata),
+        }
 
     def to_dict(self) -> Dict[str, Any]:
         return {
@@ -134,6 +155,7 @@ class Agreement:
             "created_at": self.created_at,
             "events": [e.to_dict() for e in self.events],
             "merkle_root": base64.b64encode(self.merkle_root).decode("ascii") if self.merkle_root else None,
+            "metadata": dict(self.metadata),
         }
 
     @classmethod
@@ -147,4 +169,5 @@ class Agreement:
             created_at=data["created_at"],
             events=[Event.from_dict(e) for e in data.get("events", [])],
             merkle_root=base64.b64decode(root) if root else None,
+            metadata=data.get("metadata", {}),
         )

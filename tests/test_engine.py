@@ -266,3 +266,37 @@ def test_milestone_deadline_expiry():
     assert agr.milestones[0].status == MilestoneStatus.CANCELLED
     assert agr.milestones[1].status == MilestoneStatus.PENDING
     assert any(e.event_type == "milestone_expired" for e in agr.events)
+
+
+def test_list_agreements_and_metadata():
+    engine = EscrowEngine()
+    k1 = generate_key()
+    parties = [Party("a", "payer", k1)]
+    m1 = Milestone("m1", "Work", 1000, metadata={"phase": 1, "ref": "INV-001"})
+    engine.create_agreement(
+        "list-1",
+        parties,
+        [m1],
+        metadata={"external_id": "CONTRACT-42", "tags": ["freelance"]},
+    )
+    engine.activate("list-1", "a", k1)
+
+    summaries = engine.list_agreements()
+    assert len(summaries) == 1
+    s = summaries[0]
+    assert s["agreement_id"] == "list-1"
+    assert s["status"] == "active"
+    assert s["total_amount"] == 1000
+    assert s["metadata"]["external_id"] == "CONTRACT-42"
+    assert s["milestone_status_counts"]["pending"] == 1
+
+    active_only = engine.list_agreements(status="active")
+    assert len(active_only) == 1
+    assert engine.list_agreements(status="completed") == []
+
+    # Metadata survives export/import
+    exported = engine.export_agreement("list-1")
+    engine2 = EscrowEngine()
+    imported = engine2.import_agreement(exported)
+    assert imported.metadata["external_id"] == "CONTRACT-42"
+    assert imported.milestones[0].metadata["ref"] == "INV-001"

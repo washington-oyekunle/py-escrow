@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.1.7] - 2026-11-30
+
+### Added
+- `EscrowEngine.list_agreements(status=None)` returns lightweight summaries (id, status, party/milestone counts, total amount, status breakdown, metadata)
+- Optional free-form `metadata` dict on `Agreement` and `Milestone` (fully serialized)
+- `Agreement.summary()` helper
+- `create_agreement` now accepts optional `metadata`
+- Unit tests for listing and metadata round-trip
+
+### Changed
+- Version bumped to 0.1.7
+
 ## [0.1.6] - 2026-11-29
 
 ### Added

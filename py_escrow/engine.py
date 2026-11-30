@@ -23,6 +23,7 @@ class EscrowEngine:
         agreement_id: str,
         parties: List[Party],
         milestones: List[Milestone],
+        metadata: Optional[Dict[str, Any]] = None,
     ) -> Agreement:
         if agreement_id in self.agreements:
             raise ValueError("Agreement ID already exists")
@@ -30,10 +31,23 @@ class EscrowEngine:
             agreement_id=agreement_id,
             parties=parties,
             milestones=milestones,
+            metadata=metadata or {},
         )
         self.agreements[agreement_id] = agreement
         self._append_event(agreement, "agreement_created", {"id": agreement_id})
         return agreement
+
+    def list_agreements(self, status: Optional[str] = None) -> List[Dict[str, Any]]:
+        """Return lightweight summaries of agreements.
+
+        Optional status filter (e.g. "active", "completed"). Case-insensitive.
+        """
+        results = []
+        target = status.lower() if status else None
+        for agr in self.agreements.values():
+            if target is None or agr.status.value == target:
+                results.append(agr.summary())
+        return results
 
     def activate(self, agreement_id: str, signer_id: str, key: bytes) -> Agreement:
         agreement = self._get(agreement_id)
