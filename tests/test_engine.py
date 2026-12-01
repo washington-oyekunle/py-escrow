@@ -300,3 +300,44 @@ def test_list_agreements_and_metadata():
     imported = engine2.import_agreement(exported)
     assert imported.metadata["external_id"] == "CONTRACT-42"
     assert imported.milestones[0].metadata["ref"] == "INV-001"
+
+
+def test_milestone_dependencies():
+    engine = EscrowEngine()
+    k1, k2 = generate_key(), generate_key()
+    parties = [Party("a", "payer", k1), Party("b", "payee", k2)]
+    milestones = [
+        Milestone("m1", "Phase 1", 1000, required_approvals=1),
+        Milestone("m2", "Phase 2", 2000, required_approvals=1, depends_on=["m1"]),
+    ]
+
+    engine.create_agreement("dep-1", parties, milestones)
+    engine.activate("dep-1", "a", k1)
+
+    # Cannot fund or approve m2 before m1 is released
+    with pytest.raises(ValueError, match="depends on"):
+        engine.fund_milestone("dep-1", "m2", "a", k1)
+
+    with pytest.raises(ValueError, match="depends on"):
+        engine.approve_milestone("dep-1", "m2", "b", k2)
+
+    # Complete m1
+    engine.fund_milestone("dep-1", "m1", "a", k1)
+    engine.approve_milestone("dep-1", "m1", "b", k2)
+    engine.release_milestone("dep-1", "m1", "a", k1)
+
+    # Now m2 is allowed
+    engine.fund_milestone("dep-1", "m2", "a", k1)
+    engine.approve_milestone("dep-1", "m2", "b", k2)
+    engine.release_milestone("dep-1", "m2", "a", k1)
+
+    agr = engine.agreements["dep-1"]
+    assert agr.status.value == "completed"
+    assert agr.milestones[1].depends_on == ["m1"]
+    assert engine.verify_event_signatures("dep-1") is True
+
+    # Round-trip preserves depends_on
+    exported = engine.export_agreement("dep-1")
+    engine2 = EscrowEngine()
+    imported = engine2.import_agreement(exported)
+    assert imported.milestones[1].depends_on == ["m1"]

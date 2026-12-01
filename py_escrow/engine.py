@@ -78,6 +78,7 @@ class EscrowEngine:
         milestone = self._get_milestone(agreement, milestone_id)
         if milestone.status != MilestoneStatus.PENDING:
             raise ValueError("Only pending milestones can be funded")
+        self._check_dependencies(agreement, milestone)
         self._verify_signer(agreement, signer_id, key)
         milestone.status = MilestoneStatus.FUNDED
         self._append_event(
@@ -105,6 +106,7 @@ class EscrowEngine:
         if signer_id in milestone.approvals:
             raise ValueError("Already approved by this party")
 
+        self._check_dependencies(agreement, milestone)
         self._verify_signer(agreement, signer_id, key)
         milestone.approvals.append(signer_id)
         self._append_event(
@@ -362,6 +364,15 @@ class EscrowEngine:
             if m.milestone_id == milestone_id:
                 return m
         raise KeyError("Milestone not found")
+
+    def _check_dependencies(self, agreement: Agreement, milestone: Milestone) -> None:
+        """Raise ValueError if any dependency is not yet RELEASED."""
+        for dep_id in milestone.depends_on:
+            dep = self._get_milestone(agreement, dep_id)
+            if dep.status != MilestoneStatus.RELEASED:
+                raise ValueError(
+                    f"Milestone {milestone.milestone_id} depends on {dep_id} which is not yet RELEASED"
+                )
 
     def _verify_signer(self, agreement: Agreement, signer_id: str, key: bytes) -> Party:
         """Require the signer is a party and the provided key matches their registered key."""

@@ -57,6 +57,7 @@ class Milestone:
     released_at: Optional[float] = None
     deadline: Optional[float] = None  # Unix timestamp; None = no deadline
     metadata: Dict[str, Any] = field(default_factory=dict)  # free-form tags, refs, notes
+    depends_on: List[str] = field(default_factory=list)  # milestone_ids that must be RELEASED first
 
     def to_dict(self) -> Dict[str, Any]:
         return {
@@ -69,6 +70,7 @@ class Milestone:
             "released_at": self.released_at,
             "deadline": self.deadline,
             "metadata": dict(self.metadata),
+            "depends_on": self.depends_on[:],
         }
 
     @classmethod
@@ -83,6 +85,7 @@ class Milestone:
             released_at=data.get("released_at"),
             deadline=data.get("deadline"),
             metadata=data.get("metadata", {}),
+            depends_on=data.get("depends_on", []),
         )
 
 

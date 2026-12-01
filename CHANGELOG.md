@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.1.8] - 2026-12-01
+
+### Added
+- Optional `depends_on: List[str]` on `Milestone` (milestone IDs that must be `RELEASED` before this one can be funded or approved)
+- Dependency enforcement in `fund_milestone` and `approve_milestone` (raises `ValueError` if unmet)
+- Full serialization support for `depends_on`
+- Unit test covering blocked and successful sequential release paths
+
+### Changed
+- Version bumped to 0.1.8
+
 ## [0.1.7] - 2026-11-30
 
 ### Added

@@ -18,6 +18,7 @@ Most escrow systems are either centralized platforms or heavy smart-contract dep
 - Multi-party escrow agreements with arbitrary number of parties
 - Milestone-based releases with configurable thresholds
 - Explicit funding step (`fund_milestone`) before approval
+- Optional milestone dependencies (`depends_on`) for sequential / staged releases
 - Cryptographic signatures (HMAC-SHA256 by default; easy to swap for real ECDSA)
 - Signer key verification against registered party keys
 - Full event-log signature verification (`verify_event_signatures`)
