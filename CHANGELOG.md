@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.1.9] - 2026-12-02
+
+### Added
+- `Agreement.released_amount()`, `funded_amount()`, and `pending_amount()` helpers
+- Enhanced `Agreement.summary()` to include the new amount breakdowns
+- `EscrowEngine.financial_summary(agreement_id)` for detailed financial reporting
+- Unit test for financial summary calculations
+
+### Changed
+- Version bumped to 0.1.9
+
 ## [0.1.8] - 2026-12-01
 
 ### Added
