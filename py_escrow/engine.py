@@ -49,6 +49,22 @@ class EscrowEngine:
                 results.append(agr.summary())
         return results
 
+    def financial_summary(self, agreement_id: str) -> Dict[str, Any]:
+        """Return a detailed financial breakdown for an agreement.
+
+        Includes total, released, funded, and pending amounts plus status counts.
+        """
+        agreement = self._get(agreement_id)
+        return {
+            "agreement_id": agreement.agreement_id,
+            "status": agreement.status.value,
+            "total_amount": agreement.total_amount(),
+            "released_amount": agreement.released_amount(),
+            "funded_amount": agreement.funded_amount(),
+            "pending_amount": agreement.pending_amount(),
+            "milestone_status_counts": agreement.summary()["milestone_status_counts"],
+        }
+
     def activate(self, agreement_id: str, signer_id: str, key: bytes) -> Agreement:
         agreement = self._get(agreement_id)
         if agreement.status != AgreementStatus.DRAFT:
