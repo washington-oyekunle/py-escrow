@@ -132,6 +132,20 @@ class Agreement:
     def total_amount(self) -> int:
         return sum(m.amount for m in self.milestones)
 
+    def released_amount(self) -> int:
+        """Sum of amounts for RELEASED milestones."""
+        return sum(m.amount for m in self.milestones if m.status == MilestoneStatus.RELEASED)
+
+    def funded_amount(self) -> int:
+        """Sum of amounts for milestones that have been funded or further (FUNDED, APPROVED, RELEASED)."""
+        funded_statuses = {MilestoneStatus.FUNDED, MilestoneStatus.APPROVED, MilestoneStatus.RELEASED}
+        return sum(m.amount for m in self.milestones if m.status in funded_statuses)
+
+    def pending_amount(self) -> int:
+        """Sum of amounts still outstanding (not RELEASED or CANCELLED)."""
+        terminal = {MilestoneStatus.RELEASED, MilestoneStatus.CANCELLED}
+        return sum(m.amount for m in self.milestones if m.status not in terminal)
+
     def summary(self) -> Dict[str, Any]:
         """Lightweight status summary suitable for listings and dashboards."""
         status_counts = {}
@@ -145,6 +159,9 @@ class Agreement:
             "party_count": len(self.parties),
             "milestone_count": len(self.milestones),
             "total_amount": self.total_amount(),
+            "released_amount": self.released_amount(),
+            "funded_amount": self.funded_amount(),
+            "pending_amount": self.pending_amount(),
             "milestone_status_counts": status_counts,
             "metadata": dict(self.metadata),
         }
