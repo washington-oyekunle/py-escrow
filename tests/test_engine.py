@@ -341,3 +341,48 @@ def test_milestone_dependencies():
     engine2 = EscrowEngine()
     imported = engine2.import_agreement(exported)
     assert imported.milestones[1].depends_on == ["m1"]
+
+
+def test_financial_summary():
+    engine = EscrowEngine()
+    k1, k2 = generate_key(), generate_key()
+    parties = [Party("a", "payer", k1), Party("b", "payee", k2)]
+    milestones = [
+        Milestone("m1", "Phase 1", 1000, required_approvals=1),
+        Milestone("m2", "Phase 2", 2500, required_approvals=1),
+        Milestone("m3", "Phase 3", 1500, required_approvals=1),
+    ]
+
+    engine.create_agreement("fin-1", parties, milestones)
+    engine.activate("fin-1", "a", k1)
+
+    # Initial: nothing funded or released
+    fin = engine.financial_summary("fin-1")
+    assert fin["total_amount"] == 5000
+    assert fin["released_amount"] == 0
+    assert fin["funded_amount"] == 0
+    assert fin["pending_amount"] == 5000
+
+    # Fund and release m1
+    engine.fund_milestone("fin-1", "m1", "a", k1)
+    engine.approve_milestone("fin-1", "m1", "b", k2)
+    engine.release_milestone("fin-1", "m1", "a", k1)
+
+    fin = engine.financial_summary("fin-1")
+    assert fin["released_amount"] == 1000
+    assert fin["funded_amount"] == 1000
+    assert fin["pending_amount"] == 4000
+
+    # Fund m2 (not yet released)
+    engine.fund_milestone("fin-1", "m2", "a", k1)
+    fin = engine.financial_summary("fin-1")
+    assert fin["released_amount"] == 1000
+    assert fin["funded_amount"] == 3500
+    assert fin["pending_amount"] == 4000
+
+    # Cancel remaining via arbitrator would adjust, but verify current state
+    agr = engine.agreements["fin-1"]
+    assert agr.released_amount() == 1000
+    assert agr.funded_amount() == 3500
+    assert agr.pending_amount() == 4000
+    assert agr.summary()["released_amount"] == 1000
