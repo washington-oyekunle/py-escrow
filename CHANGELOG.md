@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.1.10] - 2026-12-03
+
+### Added
+- Robust validation in `create_agreement`:
+  - Unique milestone IDs
+  - Positive amounts (`amount > 0`)
+  - Valid approval thresholds (`required_approvals >= 1`)
+  - Valid `depends_on` references (must exist, no self-references)
+  - Cycle detection in the dependency graph (DFS-based)
+- Unit tests covering all new validation failure modes
+
+### Changed
+- Version bumped to 0.1.10
+
 ## [0.1.9] - 2026-12-02
 
 ### Added

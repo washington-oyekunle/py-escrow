@@ -1,6 +1,6 @@
 """Escrow state machine."""
 
-from typing import Dict, List, Optional, Any
+from typing import Dict, List, Optional, Any, Set
 import time
 
 from .crypto import merkle_root, sign, verify
@@ -27,6 +27,13 @@ class EscrowEngine:
     ) -> Agreement:
         if agreement_id in self.agreements:
             raise ValueError("Agreement ID already exists")
+        if not parties:
+            raise ValueError("At least one party is required")
+        if not milestones:
+            raise ValueError("At least one milestone is required")
+
+        self._validate_milestones(milestones)
+
         agreement = Agreement(
             agreement_id=agreement_id,
             parties=parties,
@@ -369,6 +376,59 @@ class EscrowEngine:
         return agreement
 
     # --- internals ---
+
+    def _validate_milestones(self, milestones: List[Milestone]) -> None:
+        """Validate milestone structure before agreement creation."""
+        seen_ids: Set[str] = set()
+        id_to_milestone: Dict[str, Milestone] = {}
+
+        for m in milestones:
+            if m.milestone_id in seen_ids:
+                raise ValueError(f"Duplicate milestone ID: {m.milestone_id}")
+            seen_ids.add(m.milestone_id)
+            id_to_milestone[m.milestone_id] = m
+
+            if m.amount <= 0:
+                raise ValueError(f"Milestone {m.milestone_id} amount must be positive")
+            if m.required_approvals < 1:
+                raise ValueError(f"Milestone {m.milestone_id} required_approvals must be >= 1")
+
+            for dep_id in m.depends_on:
+                if dep_id == m.milestone_id:
+                    raise ValueError(f"Milestone {m.milestone_id} cannot depend on itself")
+                if dep_id not in id_to_milestone and dep_id not in seen_ids:
+                    # Will check fully after collecting all
+                    pass
+
+        # Second pass: ensure all depends_on exist
+        for m in milestones:
+            for dep_id in m.depends_on:
+                if dep_id not in id_to_milestone:
+                    raise ValueError(
+                        f"Milestone {m.milestone_id} depends on unknown milestone {dep_id}"
+                    )
+
+        # Cycle detection
+        self._detect_cycles(milestones, id_to_milestone)
+
+    def _detect_cycles(self, milestones: List[Milestone], id_to_milestone: Dict[str, Milestone]) -> None:
+        """Detect cycles in the depends_on graph using DFS."""
+        WHITE, GRAY, BLACK = 0, 1, 2
+        color: Dict[str, int] = {m.milestone_id: WHITE for m in milestones}
+
+        def dfs(node_id: str) -> None:
+            color[node_id] = GRAY
+            node = id_to_milestone[node_id]
+            for dep_id in node.depends_on:
+                if color[dep_id] == GRAY:
+                    raise ValueError(f"Cyclic dependency detected involving milestone {node_id} -> {dep_id}")
+                if color[dep_id] == WHITE:
+                    dfs(dep_id)
+            color[node_id] = BLACK
+
+        for m in milestones:
+            if color[m.milestone_id] == WHITE:
+                dfs(m.milestone_id)
 
     def _get(self, agreement_id: str) -> Agreement:
         if agreement_id not in self.agreements:

@@ -386,3 +386,93 @@ def test_financial_summary():
     assert agr.funded_amount() == 3500
     assert agr.pending_amount() == 4000
     assert agr.summary()["released_amount"] == 1000
+
+
+def test_create_agreement_validation():
+    """Test robust validation on agreement creation."""
+    engine = EscrowEngine()
+    k1 = generate_key()
+    parties = [Party("a", "payer", k1)]
+
+    # Duplicate milestone ID
+    with pytest.raises(ValueError, match="Duplicate milestone ID"):
+        engine.create_agreement(
+            "bad-dup",
+            parties,
+            [
+                Milestone("m1", "Work", 100),
+                Milestone("m1", "Other", 200),
+            ],
+        )
+
+    # Non-positive amount
+    with pytest.raises(ValueError, match="amount must be positive"):
+        engine.create_agreement(
+            "bad-amount",
+            parties,
+            [Milestone("m1", "Work", 0)],
+        )
+
+    with pytest.raises(ValueError, match="amount must be positive"):
+        engine.create_agreement(
+            "bad-amount2",
+            parties,
+            [Milestone("m1", "Work", -50)],
+        )
+
+    # Invalid required_approvals
+    with pytest.raises(ValueError, match="required_approvals must be >= 1"):
+        engine.create_agreement(
+            "bad-approvals",
+            parties,
+            [Milestone("m1", "Work", 100, required_approvals=0)],
+        )
+
+    # Self-dependency
+    with pytest.raises(ValueError, match="cannot depend on itself"):
+        engine.create_agreement(
+            "bad-self",
+            parties,
+            [Milestone("m1", "Work", 100, depends_on=["m1"])],
+        )
+
+    # Unknown dependency
+    with pytest.raises(ValueError, match="depends on unknown milestone"):
+        engine.create_agreement(
+            "bad-unknown",
+            parties,
+            [Milestone("m1", "Work", 100, depends_on=["m99"])],
+        )
+
+    # Cycle: m1 -> m2 -> m1
+    with pytest.raises(ValueError, match="Cyclic dependency"):
+        engine.create_agreement(
+            "bad-cycle",
+            parties,
+            [
+                Milestone("m1", "A", 100, depends_on=["m2"]),
+                Milestone("m2", "B", 200, depends_on=["m1"]),
+            ],
+        )
+
+    # Longer cycle
+    with pytest.raises(ValueError, match="Cyclic dependency"):
+        engine.create_agreement(
+            "bad-cycle2",
+            parties,
+            [
+                Milestone("m1", "A", 100, depends_on=["m2"]),
+                Milestone("m2", "B", 200, depends_on=["m3"]),
+                Milestone("m3", "C", 300, depends_on=["m1"]),
+            ],
+        )
+
+    # Valid complex graph should succeed
+    valid = [
+        Milestone("m1", "Root", 100),
+        Milestone("m2", "Child", 200, depends_on=["m1"]),
+        Milestone("m3", "Other", 300, depends_on=["m1"]),
+    ]
+    agr = engine.create_agreement("good", parties, valid)
+    assert agr.agreement_id == "good"
+    assert len(agr.milestones) == 3
