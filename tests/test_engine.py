@@ -476,3 +476,31 @@ def test_create_agreement_validation():
     agr = engine.create_agreement("good", parties, valid)
     assert agr.agreement_id == "good"
     assert len(agr.milestones) == 3
+
+
+def test_currency_support():
+    """Test optional currency field on agreements."""
+    engine = EscrowEngine()
+    k1 = generate_key()
+    parties = [Party("a", "payer", k1)]
+    milestones = [Milestone("m1", "Work", 1000)]
+
+    # Default currency
+    agr = engine.create_agreement("cur-default", parties, milestones)
+    assert agr.currency == "USD"
+    assert engine.financial_summary("cur-default")["currency"] == "USD"
+    assert agr.summary()["currency"] == "USD"
+
+    # Custom currency
+    agr2 = engine.create_agreement("cur-eur", parties, milestones, currency="EUR")
+    assert agr2.currency == "EUR"
+    fin = engine.financial_summary("cur-eur")
+    assert fin["currency"] == "EUR"
+
+    # Round-trip
+    exported = engine.export_agreement("cur-eur")
+    assert exported["currency"] == "EUR"
+    engine2 = EscrowEngine()
+    imported = engine2.import_agreement(exported)
+    assert imported.currency == "EUR"
+    assert engine2.financial_summary("cur-eur")["currency"] == "EUR"

@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.1.11] - 2026-12-04
+
+### Added
+- Optional `currency` field (str, default "USD") on `Agreement`
+- Currency is included in `summary()`, `financial_summary()`, serialization, and creation events
+- `create_agreement` accepts optional `currency` parameter
+- Unit test for currency support and round-trip
+
+### Changed
+- Version bumped to 0.1.11
+
 ## [0.1.10] - 2026-12-03
 
 ### Added

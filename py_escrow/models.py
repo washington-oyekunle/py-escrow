@@ -128,6 +128,7 @@ class Agreement:
     events: List[Event] = field(default_factory=list)
     merkle_root: Optional[bytes] = None
     metadata: Dict[str, Any] = field(default_factory=dict)  # free-form external refs, tags, notes
+    currency: str = "USD"  # ISO 4217 currency code or custom unit
 
     def total_amount(self) -> int:
         return sum(m.amount for m in self.milestones)
@@ -162,6 +163,7 @@ class Agreement:
             "released_amount": self.released_amount(),
             "funded_amount": self.funded_amount(),
             "pending_amount": self.pending_amount(),
+            "currency": self.currency,
             "milestone_status_counts": status_counts,
             "metadata": dict(self.metadata),
         }
@@ -176,6 +178,7 @@ class Agreement:
             "events": [e.to_dict() for e in self.events],
             "merkle_root": base64.b64encode(self.merkle_root).decode("ascii") if self.merkle_root else None,
             "metadata": dict(self.metadata),
+            "currency": self.currency,
         }
 
     @classmethod
@@ -190,4 +193,5 @@ class Agreement:
             events=[Event.from_dict(e) for e in data.get("events", [])],
             merkle_root=base64.b64decode(root) if root else None,
             metadata=data.get("metadata", {}),
+            currency=data.get("currency", "USD"),
         )

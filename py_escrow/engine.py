@@ -24,6 +24,7 @@ class EscrowEngine:
         parties: List[Party],
         milestones: List[Milestone],
         metadata: Optional[Dict[str, Any]] = None,
+        currency: str = "USD",
     ) -> Agreement:
         if agreement_id in self.agreements:
             raise ValueError("Agreement ID already exists")
@@ -39,9 +40,10 @@ class EscrowEngine:
             parties=parties,
             milestones=milestones,
             metadata=metadata or {},
+            currency=currency,
         )
         self.agreements[agreement_id] = agreement
-        self._append_event(agreement, "agreement_created", {"id": agreement_id})
+        self._append_event(agreement, "agreement_created", {"id": agreement_id, "currency": currency})
         return agreement
 
     def list_agreements(self, status: Optional[str] = None) -> List[Dict[str, Any]]:
@@ -59,7 +61,7 @@ class EscrowEngine:
     def financial_summary(self, agreement_id: str) -> Dict[str, Any]:
         """Return a detailed financial breakdown for an agreement.
 
-        Includes total, released, funded, and pending amounts plus status counts.
+        Includes total, released, funded, and pending amounts plus status counts and currency.
         """
         agreement = self._get(agreement_id)
         return {
@@ -69,6 +71,7 @@ class EscrowEngine:
             "released_amount": agreement.released_amount(),
             "funded_amount": agreement.funded_amount(),
             "pending_amount": agreement.pending_amount(),
+            "currency": agreement.currency,
             "milestone_status_counts": agreement.summary()["milestone_status_counts"],
         }
 
